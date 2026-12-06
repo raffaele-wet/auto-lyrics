@@ -1,14 +1,17 @@
 package com.autolyrics.media
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.autolyrics.lyrics.LanguageConfig
 import com.autolyrics.lyrics.LrcLibClient
 import com.autolyrics.lyrics.LrcParser
 import com.autolyrics.lyrics.LyricsCache
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class MediaTracker private constructor(context: Context) {
 
+    private val appContext: Context = context.applicationContext
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val handler = Handler(Looper.getMainLooper())
     private val prefs: SharedPreferences =
@@ -79,7 +83,8 @@ class MediaTracker private constructor(context: Context) {
             albumArt = art,
             albumColors = null,
             translatedLines = null,
-            detectedLanguage = null
+            detectedLanguage = null,
+            targetLanguage = null
         )
         fetchLyrics(track)
         extractAlbumColors(art)
@@ -115,6 +120,45 @@ class MediaTracker private constructor(context: Context) {
 
     fun resumePlayback() {
         activeController?.transportControls?.play()
+    }
+
+    fun togglePlayPause() {
+        val controller = activeController ?: run {
+            refreshActiveSession()
+            activeController
+        } ?: return
+        if (_state.value.isPlaying) {
+            controller.transportControls.pause()
+        } else {
+            controller.transportControls.play()
+        }
+    }
+
+    fun skipToNext() {
+        val controller = activeController ?: run {
+            refreshActiveSession()
+            activeController
+        } ?: return
+        controller.transportControls.skipToNext()
+    }
+
+    fun skipToPrevious() {
+        val controller = activeController ?: run {
+            refreshActiveSession()
+            activeController
+        } ?: return
+        controller.transportControls.skipToPrevious()
+    }
+
+    fun isTranslationEnabled(): Boolean {
+        return prefs.getBoolean("translation_enabled", true)
+    }
+
+    fun toggleTranslation(): Boolean {
+        val newValue = !isTranslationEnabled()
+        prefs.edit().putBoolean("translation_enabled", newValue).apply()
+        onTranslationSettingChanged(newValue)
+        return newValue
     }
 
     fun setOffset(ms: Long) {
@@ -172,19 +216,74 @@ class MediaTracker private constructor(context: Context) {
         }
     }
 
+    fun refreshActiveSession() {
+        val sessionManager = appContext.getSystemService(Context.MEDIA_SESSION_SERVICE)
+            as? MediaSessionManager ?: return
+        try {
+            val component = ComponentName(appContext, MediaListenerService::class.java)
+            val controllers = sessionManager.getActiveSessions(component)
+            pickBestSession(controllers)
+        } catch (_: SecurityException) {
+            // Notification access not yet granted
+        } catch (_: Exception) {
+            // Ignore transient framework errors
+        }
+    }
+
+    fun pickBestSession(controllers: List<MediaController>?) {
+        val filtered = controllers?.filter { it.packageName != appContext.packageName }
+        if (filtered.isNullOrEmpty()) {
+            if (activeController != null) {
+                onMediaSessionChanged(null)
+            }
+            return
+        }
+
+        val hasTitle: (MediaController) -> Boolean = { controller ->
+            val meta = controller.metadata
+            !meta?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() ||
+                !meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE).isNullOrBlank()
+        }
+
+        val playingWithMeta = filtered.firstOrNull {
+            it.playbackState?.state == PlaybackState.STATE_PLAYING && hasTitle(it)
+        }
+        val playing = filtered.firstOrNull {
+            it.playbackState?.state == PlaybackState.STATE_PLAYING
+        }
+        val bufferingWithMeta = filtered.firstOrNull {
+            val st = it.playbackState?.state
+            (st == PlaybackState.STATE_BUFFERING || st == PlaybackState.STATE_CONNECTING) && hasTitle(it)
+        }
+        val withMeta = filtered.firstOrNull { hasTitle(it) }
+
+        val best = playingWithMeta ?: playing ?: bufferingWithMeta ?: withMeta ?: filtered.first()
+        onMediaSessionChanged(best)
+    }
+
     fun onMediaSessionChanged(controller: MediaController?) {
-        activeController?.unregisterCallback(mediaCallback)
-        activeController = controller
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { onMediaSessionChanged(controller) }
+            return
+        }
 
         if (controller == null) {
+            activeController?.unregisterCallback(mediaCallback)
+            activeController = null
             handler.removeCallbacks(positionChecker)
             handler.removeCallbacks(trackChangeRunnable)
             artJob?.cancel()
+            lastPositionMs = 0L
             _state.value = LyricsState(offsetMs = lyricsOffsetMs)
             return
         }
 
-        controller.registerCallback(mediaCallback)
+        val sameSession = activeController?.sessionToken == controller.sessionToken
+        if (!sameSession) {
+            activeController?.unregisterCallback(mediaCallback)
+            activeController = controller
+            controller.registerCallback(mediaCallback)
+        }
         handleMetadataChanged(controller.metadata)
         handlePlaybackStateChanged(controller.playbackState)
     }
@@ -431,18 +530,59 @@ class MediaTracker private constructor(context: Context) {
         return null
     }
 
+    fun onTranslationSettingChanged(enabled: Boolean) {
+        val current = _state.value
+        if (!enabled) {
+            translationJob?.cancel()
+            _state.value = current.copy(
+                translatedLines = null,
+                detectedLanguage = null,
+                targetLanguage = null
+            )
+        } else if (current.track != null && current.lines.isNotEmpty()) {
+            translateIfNeeded(current.lines, current.track)
+        }
+    }
+
+    fun onLanguageSettingsChanged() {
+        val current = _state.value
+        translationJob?.cancel()
+        _state.value = current.copy(
+            translatedLines = null,
+            detectedLanguage = null,
+            targetLanguage = null
+        )
+        if (prefs.getBoolean("translation_enabled", true) &&
+            current.track != null &&
+            current.lines.isNotEmpty()
+        ) {
+            translateIfNeeded(current.lines, current.track)
+        }
+    }
+
     private fun translateIfNeeded(lines: List<LyricLine>, track: TrackInfo) {
         if (!prefs.getBoolean("translation_enabled", true)) return
+        val targetLang = LanguageConfig.getTargetLanguage(prefs)
+        val excluded = LanguageConfig.getExcludedLanguages(prefs)
         translationJob?.cancel()
         translationJob = scope.launch(Dispatchers.IO) {
             try {
-                val result = LyricsTranslator.translateLines(lines) ?: return@launch
+                val result = LyricsTranslator.translateLines(lines, targetLang, excluded)
                 withContext(Dispatchers.Main) {
                     if (_state.value.track == track) {
-                        _state.value = _state.value.copy(
-                            translatedLines = result.translatedLines,
-                            detectedLanguage = result.detectedLanguage
-                        )
+                        if (result != null) {
+                            _state.value = _state.value.copy(
+                                translatedLines = result.translatedLines,
+                                detectedLanguage = result.detectedLanguage,
+                                targetLanguage = result.targetLanguage
+                            )
+                        } else {
+                            _state.value = _state.value.copy(
+                                translatedLines = null,
+                                detectedLanguage = null,
+                                targetLanguage = null
+                            )
+                        }
                     }
                 }
             } catch (_: Exception) { }

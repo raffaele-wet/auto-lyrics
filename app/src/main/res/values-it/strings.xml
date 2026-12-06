@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Auto Lyrics</string>
+
+    <!-- Status & Lyrics States -->
+    <string name="status_no_media_title">Riproduci un brano</string>
+    <string name="status_no_media_subtitle">I testi sincronizzati appariranno qui</string>
+    <string name="status_no_media_phone">Riproduci un brano su Spotify.\n\nI testi sincronizzati appariranno qui e su Android Auto.</string>
+    <string name="status_loading">Caricamento testo…</string>
+    <string name="status_not_found_title">Testo non disponibile</string>
+    <string name="status_not_found_subtitle">Nessun testo trovato per questo brano</string>
+    <string name="status_error_title">Errore di connessione</string>
+    <string name="status_error_subtitle">Impossibile scaricare il testo</string>
+    <string name="status_error_phone">Errore nel caricamento del testo.\nControlla la connessione.</string>
+
+    <!-- Player & Controls -->
+    <string name="no_track">Nessun brano</string>
+    <string name="open_spotify">Apri Spotify</string>
+    <string name="unknown_artist">Artista sconosciuto</string>
+    <string name="jump_to_current">↓ Torna alla riga</string>
+    <string name="tap_to_exit">Tocca il testo per uscire</string>
+    <string name="cd_fullscreen">Modalità schermo intero</string>
+    <string name="cd_settings">Impostazioni</string>
+    <string name="cd_album_art">Copertina album</string>
+    <string name="cd_previous">Brano precedente</string>
+    <string name="cd_play_pause">Riproduci o metti in pausa</string>
+    <string name="cd_next">Brano successivo</string>
+
+    <!-- Permission Banner -->
+    <string name="perm_required">⚠ Accesso notifiche richiesto</string>
+    <string name="perm_enable">Attiva</string>
+    <string name="perm_title">Accesso notifiche</string>
+    <string name="perm_active">Attivo ✓</string>
+    <string name="perm_inactive">Non attivo — necessario per leggere Spotify</string>
+    <string name="perm_manage">Gestisci</string>
+
+    <!-- Settings Sheet -->
+    <string name="settings_title">Impostazioni</string>
+    <string name="settings_subtitle">Sincronizzate in tempo reale con Android Auto</string>
+    <string name="settings_close">Chiudi</string>
+    <string name="settings_text_size">Dimensione testo</string>
+    <string name="settings_font">Font</string>
+    <string name="settings_your_language">La tua lingua</string>
+    <string name="settings_your_language_desc">Lingua dell\'app e di traduzione</string>
+    <string name="settings_translate">Traduci i testi</string>
+    <string name="settings_translate_desc">Traduci automaticamente i brani stranieri</string>
+    <string name="settings_excluded_languages">Lingue da non tradurre</string>
+    <string name="settings_excluded_none">Nessuna (esclusa solo la tua lingua)</string>
+    <string name="settings_excluded_dialog_title">Lingue da non tradurre</string>
+    <string name="settings_language_dialog_title">Seleziona la tua lingua</string>
+    <string name="settings_karaoke">Modalità Karaoke</string>
+    <string name="settings_karaoke_desc">Evidenzia parola per parola se disponibile</string>
+    <string name="settings_aa_sync">Sync Android Auto</string>
+    <string name="settings_phone_sync">Sync Telefono (base)</string>
+    <string name="settings_reset">Reset</string>
+    <string name="tap_sync_button">Tap to Sync</string>
+    <string name="tap_sync_play_first">Riproduci prima un brano con testo sincronizzato</string>
+    <string name="tap_sync_prompt">⏎  TOCCA quando la senti (%1$d/3)</string>
+    <string name="tap_sync_listen">Ascolta:\n\"%1$s\"</string>
+    <string name="tap_sync_done">Sincronizzato! Offset: %1$s</string>
+    <string name="offset_display">Offset: %1$s</string>
+    <string name="dialog_ok">Salva</string>
+    <string name="dialog_cancel">Annulla</string>
+</resources>

@@ -11,8 +11,8 @@ android {
         applicationId = "com.autolyrics"
         minSdk = 26
         targetSdk = 34
-        versionCode = 30
-        versionName = "1.9.6"
+        versionCode = 33
+        versionName = "2.1.0-spotify-i18n"
     }
 
     signingConfigs {
@@ -55,7 +55,8 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
 
-    // Android Auto - MediaBrowserService
+    // Android Auto - Car App Library (full-screen Canvas via NavigationTemplate)
+    implementation("androidx.car.app:app:1.4.0")
     implementation("androidx.media:media:1.7.0")
 
     // Networking

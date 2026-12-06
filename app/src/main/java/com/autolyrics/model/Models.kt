@@ -49,5 +49,6 @@ data class LyricsState(
     val albumArt: Bitmap? = null,
     val albumColors: AlbumColors? = null,
     val translatedLines: List<String>? = null,
-    val detectedLanguage: String? = null
+    val detectedLanguage: String? = null,
+    val targetLanguage: String? = null
 )

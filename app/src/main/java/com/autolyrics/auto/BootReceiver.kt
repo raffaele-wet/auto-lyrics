@@ -3,6 +3,7 @@ package com.autolyrics.auto
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.autolyrics.media.MediaTracker
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -11,7 +12,7 @@ class BootReceiver : BroadcastReceiver() {
             action == Intent.ACTION_MY_PACKAGE_REPLACED
         ) {
             try {
-                context.startService(Intent(context, LyricsBrowserService::class.java))
+                MediaTracker.getInstance(context).refreshActiveSession()
             } catch (_: Exception) { }
         }
     }

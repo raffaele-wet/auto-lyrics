@@ -1,14 +1,26 @@
-# Auto Lyrics
+# Auto Lyrics (Spotify-Style Fork)
 
-An Android Auto app that displays synced lyrics for the currently playing song, powered by [LRCLIB](https://lrclib.net/).
+An Android Auto & phone companion app that displays real-time synced and karaoke lyrics for the currently playing song, powered by [SyncLRC](https://lrclib.net/) & [LRCLIB](https://lrclib.net/) with on-device multilingual translation via Google ML Kit.
 
-## Features
+> Forked from [GitUpGitUp/auto-lyrics](https://github.com/GitUpGitUp/auto-lyrics) (`v1.9.6`) with a complete full-screen Spotify-style redesign for Android Auto (Car App Library) and phone.
 
-- **Synced lyrics on Android Auto** — shows the current lyric line with surrounding context, updated in real-time
-- **Works with any music player** — Spotify, YouTube Music, Apple Music, Poweramp, etc.
-- **Phone companion view** — see lyrics on your phone screen too
-- **Automatic song detection** — picks up whatever is playing via media session APIs
-- **Multi-strategy lyrics lookup** — tries exact match first, falls back to keyword search
+## What's New in This Fork (`v2.1.0`)
+
+- **Full-Screen Spotify-Style Android Auto UI (Car App Library)**
+  - Single full-screen `NavigationTemplate` Canvas view replacing the multi-menu media browser layout.
+  - Vibrant lightly blurred album artwork background with subtle gradient scrim and smooth vertical scroll interpolation.
+  - Left-aligned bold lyrics with bright white active line (clean word-by-word karaoke fill when available), dimmed surrounding lines, and smooth top/bottom edge fading.
+  - Bottom player strip with rounded album artwork, track title, artist, and touchable `⏮ ⏯ ⏭` playback controls via `SurfaceCallback.onClick`.
+  - **Coolwalk Split-Screen Support:** automatically switches to a compact centered-controls bottom bar when displayed in a narrow 1/3 dashboard card.
+  - Quick on-screen Translation ON/OFF toggle in the minimal `ActionStrip`.
+- **On-Device Multilingual Translation (Google ML Kit)**
+  - Choose your spoken language (**20 languages supported** for translation + localized app UI for English, Italian, Spanish, French, German, and Portuguese).
+  - **Excluded languages list:** pick languages you already understand so songs in those languages aren't translated.
+  - Dedicated compact translation strip directly below the main lyrics (automatically hidden for songs in your language or excluded languages).
+- **Real-Time Phone → Android Auto Settings Sync**
+  - All settings live in a clean overlay sheet on the phone (text size, font family, language, excluded languages, translation ON/OFF, karaoke mode, Android Auto & phone sync offsets, Tap to Sync) and update the Android Auto Canvas **live in real time**.
+- **Redesigned Phone & Performance UI**
+  - Unified Spotify-style interface on both the main phone screen and full-screen Performance mode, with automatic active media session refresh for reliable Spotify detection.
 
 ## Architecture
 
@@ -17,13 +29,16 @@ MediaListenerService (NotificationListenerService)
     │
     ▼
 MediaTracker (singleton, StateFlow)
-    │   ├── detects song changes → LrcLibClient → LrcParser
-    │   └── tracks playback position → updates current lyric index
+    │   ├── detects song changes → SyncLrcClient / LrcLibClient → LrcParser
+    │   ├── on-device language ID & translation → LyricsTranslator (ML Kit)
+    │   └── tracks playback position & transport controls
     │
-    ├─────────────────┐
-    ▼                 ▼
-LyricsScreen      MainActivity
-(Android Auto)    (Phone UI)
+    ├────────────────────────────┐
+    ▼                            ▼
+LyricsCarAppService          MainActivity & PerformanceActivity
+  └─ LyricsCarScreen          (Phone UI + Live Settings Sheet)
+      └─ SpotifyLyricsRenderer
+         (Full-Screen 2D Canvas)
 ```
 
 ## Setup
@@ -32,67 +47,53 @@ LyricsScreen      MainActivity
 
 - Android Studio Hedgehog (2023.1.1) or newer
 - Android SDK 34
-- JDK 17
+- JDK 17+
 - A physical Android device (Android 8.0+)
 
 ### Build
 
-1. Open the project in Android Studio
-2. Sync Gradle
-3. Build and install on your device:
+1. Open the project in Android Studio, or build from the command line:
+   ```bash
+   gradle assembleRelease
    ```
-   ./gradlew installDebug
+2. Install on your device:
+   ```bash
+   adb install -r app/build/outputs/apk/release/app-release.apk
    ```
 
 ### First-Time Setup
 
 1. **Open Auto Lyrics** on your phone
-2. **Grant notification access** — tap the button and enable "Auto Lyrics" in the system settings
-3. **Play a song** in any music app
-4. Lyrics will appear both on the phone and on Android Auto
+2. **Grant notification access** — tap **Enable** and allow "Auto Lyrics" in system settings
+3. **Disable battery optimization** (recommended on Samsung/Xiaomi devices so media tracking stays active in the background)
+4. **Play a song** in Spotify or any other music player
+
+### Using on Android Auto (Sideloaded APK)
+
+Since this app is installed outside the Play Store, Android Auto requires **Developer Mode**:
+
+1. Open **Android Auto** settings on your phone
+2. Scroll to the bottom and tap **Version** 10 times to enable Developer Mode
+3. Tap the **⋮** menu (top right) → **Developer settings** → enable **"Unknown sources"**
+4. Reconnect to your car (or start the Head Unit Server for the Desktop Head Unit emulator)
+5. Open **Auto Lyrics** from the Android Auto app launcher
 
 ### Testing with Android Auto Desktop Head Unit (DHU)
 
-1. Install **Android Auto Desktop Head Unit emulator** from SDK Manager → SDK Tools
-2. Enable **Developer mode** in the Android Auto app on your phone (tap version 10 times)
-3. In Android Auto developer settings, enable **Unknown sources**
-4. Start the DHU:
-   ```
+1. Install **Android Auto Desktop Head Unit Emulator** (`extras;google;auto`) via Android SDK Manager
+2. On your phone: Android Auto Settings → **⋮** → **Start head unit server**
+3. Forward port `5277` and run the DHU:
+   ```bash
+   adb forward tcp:5277 tcp:5277
    cd $ANDROID_SDK/extras/google/auto/
-   ./desktop-head-unit
+   ./desktop-head-unit -c config/default_720p.ini
    ```
-5. Connect your phone via USB with the Android Auto companion app running
-6. Auto Lyrics will appear in the app launcher on the DHU
 
-### Using on a real car (sideloaded APK)
+## Notes & Limitations
 
-Since this app is installed outside the Play Store, Android Auto requires **developer mode** to show it:
-
-1. Open the **Android Auto** app on your phone
-2. Go to **Settings** → scroll to the bottom → tap **Version** 10 times rapidly
-3. You'll see a toast saying "Developer mode enabled"
-4. Tap the **⋮** (three-dot) menu at the top right → **Developer settings**
-5. Enable **"Unknown sources"** (allows sideloaded apps on Android Auto)
-6. Restart Android Auto or disconnect/reconnect to your car
-7. **Auto Lyrics** should now appear in the Android Auto app launcher
-8. Play music — lyrics appear automatically
-
-## How It Works
-
-1. **Media detection**: A `NotificationListenerService` grants access to `MediaSessionManager`, which provides the currently active media controllers
-2. **Song identification**: When the song changes, metadata (title, artist, album, duration) is extracted from the `MediaController`
-3. **Lyrics fetch**: The app queries [LRCLIB](https://lrclib.net/api) — first an exact match (`/api/get`), then a keyword search (`/api/search`) as fallback
-4. **LRC parsing**: Synced lyrics in `[mm:ss.xx] text` format are parsed into timestamped lines
-5. **Position tracking**: Playback position is calculated from the media session's last reported position + elapsed time, checked every 150ms
-6. **Display**: On Android Auto, a `PaneTemplate` shows 4 lyric lines centered on the current one, marked with ▶. The screen refreshes only when the active line changes.
-
-## Limitations
-
-- **Android Auto app categories**: The app registers as an IOT-category Car App. For Google Play distribution, it would need to pass Android Auto app review.
-- **Lyrics availability**: Not all songs have synced lyrics on LRCLIB. The app will show "No synced lyrics available" for missing tracks.
-- **Player compatibility**: Most major music players expose media sessions correctly. Some niche players may not provide full metadata.
-- **Streaming quality tags**: Some music apps (YouTube Music, Tidal, etc.) inject quality info like "Lossless" or "Hi-Res" into metadata fields. The app strips these automatically, but unusual formats may slip through.
-- **Sideloaded apps on Android Auto**: Developer mode must be enabled in Android Auto settings to see sideloaded apps. See setup instructions above.
+- **Navigation slot on Android Auto:** To render a full-screen 2D Canvas surface, the app registers as a `NAVIGATION`-category Car App (`NavigationTemplate`), which occupies the navigation panel while open.
+- **Sideloaded distribution:** For Play Store distribution, Android Auto apps must pass Google's Car App category review.
+- **Lyrics availability:** Synced/karaoke lyrics depend on SyncLRC and LRCLIB coverage.
 
 ## License
 

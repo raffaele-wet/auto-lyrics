@@ -19,6 +19,7 @@ class MediaListenerService : NotificationListenerService() {
     override fun onCreate() {
         super.onCreate()
         sessionManager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
+        updateSessions()
     }
 
     override fun onListenerConnected() {
@@ -55,17 +56,6 @@ class MediaListenerService : NotificationListenerService() {
     }
 
     private fun pickBestSession(controllers: List<MediaController>?) {
-        val filtered = controllers?.filter { it.packageName != packageName }
-        if (filtered.isNullOrEmpty()) {
-            MediaTracker.getInstance(this).onMediaSessionChanged(null)
-            return
-        }
-
-        val playing = filtered.firstOrNull { controller ->
-            controller.playbackState?.state == PlaybackState.STATE_PLAYING
-        }
-
-        val best = playing ?: filtered.first()
-        MediaTracker.getInstance(this).onMediaSessionChanged(best)
+        MediaTracker.getInstance(this).pickBestSession(controllers)
     }
 }

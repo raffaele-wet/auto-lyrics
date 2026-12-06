@@ -6,17 +6,23 @@ import com.google.mlkit.nl.languageid.LanguageIdentification
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
+import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
 data class TranslationResult(
     val translatedLines: List<String>,
-    val detectedLanguage: String
+    val detectedLanguage: String,
+    val targetLanguage: String
 )
 
 object LyricsTranslator {
 
-    suspend fun translateLines(lines: List<LyricLine>): TranslationResult? {
+    suspend fun translateLines(
+        lines: List<LyricLine>,
+        targetLangCode: String,
+        excludedLangCodes: Set<String>
+    ): TranslationResult? {
         val sampleText = lines
             .map { it.text }
             .filter { it.isNotBlank() && it != "♪" }
@@ -25,14 +31,24 @@ object LyricsTranslator {
 
         if (sampleText.isBlank()) return null
 
-        val langCode = detectLanguage(sampleText) ?: return null
-        if (langCode == "en" || langCode == "und") return null
+        val rawDetected = detectLanguage(sampleText) ?: return null
+        val detected = rawDetected.lowercase(Locale.ROOT).substringBefore("-")
+        val target = targetLangCode.lowercase(Locale.ROOT).substringBefore("-")
 
-        val mlLang = TranslateLanguage.fromLanguageTag(langCode) ?: return null
+        if (detected == "und" || detected == target || detected in excludedLangCodes) {
+            return null
+        }
+
+        val sourceMlLang = TranslateLanguage.fromLanguageTag(detected) ?: return null
+        val targetMlLang = LanguageConfig.findByCode(target)?.mlKitCode
+            ?: TranslateLanguage.fromLanguageTag(target)
+            ?: return null
+
+        if (sourceMlLang == targetMlLang) return null
 
         val options = TranslatorOptions.Builder()
-            .setSourceLanguage(mlLang)
-            .setTargetLanguage(TranslateLanguage.ENGLISH)
+            .setSourceLanguage(sourceMlLang)
+            .setTargetLanguage(targetMlLang)
             .build()
         val translator = Translation.getClient(options)
 
@@ -57,7 +73,11 @@ object LyricsTranslator {
                 }
             }
 
-            return TranslationResult(translated, langCode)
+            return TranslationResult(
+                translatedLines = translated,
+                detectedLanguage = detected,
+                targetLanguage = target
+            )
         } finally {
             translator.close()
         }

@@ -14,6 +14,8 @@
 -keep class com.autolyrics.lyrics.LyricsCache$CachedLine { *; }
 -keep class com.autolyrics.lyrics.LyricsCache$CachedWord { *; }
 
-# MediaBrowserService
+# MediaBrowserService & Android Auto Car App Library
 -keep class androidx.media.** { *; }
 -keep class android.support.v4.media.** { *; }
+-keep class androidx.car.app.** { *; }
+-keep class com.autolyrics.auto.** { *; }
