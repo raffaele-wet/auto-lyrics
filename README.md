@@ -121,6 +121,8 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 - **Navigation slot on Android Auto:** Rendering a custom full-screen 2D Canvas on Android Auto requires registering under the `NAVIGATION` Car App category (`NavigationTemplate`), so Auto Lyrics temporarily uses the navigation panel while open.
 - **Lyrics coverage:** Synced and word-level karaoke lyrics depend on SyncLRC and LRCLIB availability (plain lyrics automatically scroll proportionally to track duration as fallback).
 
-## License
+## Credits & License
 
-MIT — Original project by [GitUpGitUp](https://github.com/GitUpGitUp/auto-lyrics).
+- **License:** MIT
+- **Original project:** [GitUpGitUp/auto-lyrics](https://github.com/GitUpGitUp/auto-lyrics)
+- **Fork & Spotify-style redesign:** [@raffaele-wet](https://github.com/raffaele-wet), co-authored with **Antigravity** (Google DeepMind)
